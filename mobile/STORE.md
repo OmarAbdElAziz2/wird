@@ -18,7 +18,8 @@
 
 1. Create the app in Play Console with package name `com.wird.app`.
 2. Enrol in Play App Signing (default) and register an upload key. The key in
-   `signing/` works as the upload key, but generating a private one is better.
+   The build key is not in the repository; it is held in the repository secrets.
+   Generate a dedicated upload key for Play and keep it there.
 3. Upload `wird-android.aab` from a release to the internal testing track.
 4. Fill the listing: name WIRD, short and full description, 512x512 icon, 1024x500
    feature graphic, at least 2 phone screenshots, category, contact email.
@@ -43,7 +44,8 @@
 ## Before either store
 
 - The web app must be final. The app embeds whatever `index.html` is on `main`.
-- Replace the sideload signing key (see `signing/README.md`).
+- The APK is signed with the key held in the repository secrets. Generate a
+  dedicated upload key for Play and keep it out of the repository.
 - Add a privacy policy URL if the listing needs one; with no server and no
   analytics, the statement is short.
 - Fonts are loaded from Google Fonts over the network today. Bundling them would

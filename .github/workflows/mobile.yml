@@ -1,9 +1,8 @@
 name: WIRD mobile app
 
-# Builds the installable Android APK (and the AAB for Play) plus an unsigned iOS
-# build, straight from the web app at the repo root. Every push that changes the
-# web app or the mobile project produces fresh artifacts. Publishing a public
-# download link is a manual run of this workflow with "publish" ticked.
+# Builds the Android APK (and the AAB for Play) plus an unsigned iOS build from
+# the web app at the repo root. Nothing is published anywhere: the files land as
+# workflow artifacts for the repo owner to download.
 
 on:
   push:
@@ -14,27 +13,13 @@ on:
       - 'mobile/**'
       - '.github/workflows/mobile.yml'
   workflow_dispatch:
-    inputs:
-      publish:
-        description: 'Publish the APK and AAB to a GitHub Release (public download link)'
-        type: boolean
-        default: false
-      version:
-        description: 'Release version, for example 1.0.0. Blank uses mobile/package.json.'
-        type: string
-        default: ''
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: wird-mobile-${{ github.ref }}
   cancel-in-progress: true
-
-env:
-  KEYSTORE_PASSWORD: wird-sideload
-  KEY_ALIAS: wird
-  KEY_PASSWORD: wird-sideload
 
 jobs:
   android:
@@ -94,14 +79,35 @@ jobs:
       - name: Copy the web app into the native project
         run: npm run sync
 
-      - name: Decode the sideload signing key
-        run: base64 --decode signing/wird-sideload.jks.b64 > "$RUNNER_TEMP/wird-sideload.jks"
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          # The keystore is never in the repo. It comes from the repository secret
+          # ANDROID_KEYSTORE_B64, with ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS
+          # and ANDROID_KEY_PASSWORD alongside it. Without those secrets the build
+          # still runs and produces an unsigned APK that cannot be installed.
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "SIGN_WITH=unsigned" >> "$GITHUB_ENV"
+            echo "::warning::No ANDROID_KEYSTORE_B64 secret, so the APK will be unsigned and not installable."
+            exit 0
+          fi
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/wird-release.jks"
+          echo "SIGN_WITH=key" >> "$GITHUB_ENV"
 
-      - name: Build signed APK and AAB
+      - name: Build APK and AAB
         working-directory: mobile/android
         env:
-          KEYSTORE_FILE: ${{ runner.temp }}/wird-sideload.jks
+          KEYSTORE_FILE: ${{ runner.temp }}/wird-release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          if [ "$SIGN_WITH" = "key" ]; then
+            SIGN_ARGS="-Pandroid.injected.signing.store.file=$KEYSTORE_FILE -Pandroid.injected.signing.store.password=$KEYSTORE_PASSWORD -Pandroid.injected.signing.key.alias=$KEY_ALIAS -Pandroid.injected.signing.key.password=$KEY_PASSWORD"
+          else
+            SIGN_ARGS=""
+          fi
           # Maven Central rate-limits the shared runners, so a build can fail on a
           # 429 that has nothing to do with this project. Gradle keeps whatever it
           # already downloaded, so retrying a few times gets through.
@@ -110,10 +116,7 @@ jobs:
             if ./gradlew --no-daemon assembleRelease bundleRelease \
               -Dorg.gradle.internal.repository.max.retries=5 \
               -Dorg.gradle.internal.repository.initial.backoff=2000 \
-              -Pandroid.injected.signing.store.file="$KEYSTORE_FILE" \
-              -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
-              -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
-              -Pandroid.injected.signing.key.password="$KEY_PASSWORD"; then
+              $SIGN_ARGS; then
               exit 0
             fi
             echo "attempt $attempt failed, waiting before the next one"
@@ -122,10 +125,14 @@ jobs:
           echo "Gradle build failed after 3 attempts"
           exit 1
 
-      - name: Collect the installable files
+      - name: Collect the build
         run: |
           mkdir -p out
-          cp android/app/build/outputs/apk/release/app-release.apk out/wird-android.apk
+          if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk out/wird-android.apk
+          else
+            cp android/app/build/outputs/apk/release/app-release-unsigned.apk out/wird-android-unsigned.apk
+          fi
           cp android/app/build/outputs/bundle/release/app-release.aab out/wird-android.aab
           ls -lh out
 
@@ -135,19 +142,6 @@ jobs:
           name: wird-android
           path: mobile/out/*
           if-no-files-found: error
-
-      - name: Publish the download link
-        if: github.event_name == 'workflow_dispatch' && inputs.publish
-        working-directory: .
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION_INPUT: ${{ inputs.version }}
-        run: |
-          VERSION="$VERSION_INPUT"
-          if [ -z "$VERSION" ]; then VERSION=$(node -p "require('./mobile/package.json').version"); fi
-          NOTES="WIRD $VERSION for Android. On your phone, open wird-android.apk and allow installing from this source when Android asks. The AAB is the Play Store upload."
-          gh release view "v$VERSION" > /dev/null 2>&1 || gh release create "v$VERSION" --title "WIRD $VERSION" --notes "$NOTES"
-          gh release upload "v$VERSION" mobile/out/wird-android.apk mobile/out/wird-android.aab --clobber
 
   ios:
     name: iOS build check (unsigned)

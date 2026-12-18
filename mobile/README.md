@@ -18,7 +18,6 @@ mobile/
   ios/              Xcode project (committed, open it directly)
   assets/           icon and splash sources
   scripts/          prepare-web.mjs: copies the web app into www/
-  signing/          sideload signing key (see signing/README.md)
   capacitor.config.json
   package.json
 ```
@@ -46,8 +45,12 @@ Open the `wird-android.apk` link on the Android phone, download it, tap it, and
 allow installing from that source when Android asks. It installs like any app and
 opens with its own icon, no browser bar.
 
-Updates install over the old one and keep the data, because every build is signed
-with the same key in `signing/`.
+Updates install over the old one and keep the data only while the signing key
+stays the same. The key is not in this repository: it lives in the repository
+secrets `ANDROID_KEYSTORE_B64` (the keystore, base64 encoded),
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`, and
+the workflow decodes it at build time. Without those secrets the workflow still
+runs, but the APK is unsigned and will not install.
 
 ## Build locally
 
@@ -59,18 +62,17 @@ npm run open:android  # needs Android Studio
 npm run open:ios      # needs a Mac with Xcode
 ```
 
-For a local signed release APK:
+For a local signed release APK, point Gradle at your own keystore:
 
 ```bash
 cd mobile
 npm run sync
-base64 --decode signing/wird-sideload.jks.b64 > /tmp/wird.jks
 cd android
 ./gradlew assembleRelease \
-  -Pandroid.injected.signing.store.file=/tmp/wird.jks \
-  -Pandroid.injected.signing.store.password=wird-sideload \
-  -Pandroid.injected.signing.key.alias=wird \
-  -Pandroid.injected.signing.key.password=wird-sideload
+  -Pandroid.injected.signing.store.file=/path/to/your.jks \
+  -Pandroid.injected.signing.store.password=<store password> \
+  -Pandroid.injected.signing.key.alias=<alias> \
+  -Pandroid.injected.signing.key.password=<key password>
 ```
 
 ## Icons and splash
