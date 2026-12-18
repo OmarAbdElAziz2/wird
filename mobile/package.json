@@ -1,0 +1,23 @@
+{
+  "name": "wird-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "WIRD for Android and iOS: a Capacitor shell around the WIRD web app.",
+  "scripts": {
+    "prepare-web": "node scripts/prepare-web.mjs",
+    "sync": "npm run prepare-web && cap sync",
+    "build:android": "npm run sync && cd android && ./gradlew assembleRelease bundleRelease",
+    "open:android": "npm run prepare-web && cap open android",
+    "open:ios": "npm run prepare-web && cap open ios",
+    "assets": "capacitor-assets generate --android --ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/ios": "9.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "4.0.0",
+    "@capacitor/cli": "9.2.0"
+  }
+}

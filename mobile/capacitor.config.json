@@ -1,0 +1,14 @@
+{
+  "appId": "com.wird.app",
+  "appName": "WIRD",
+  "webDir": "www",
+  "backgroundColor": "#0F2C21",
+  "android": {
+    "backgroundColor": "#0F2C21",
+    "allowMixedContent": false
+  },
+  "ios": {
+    "backgroundColor": "#0F2C21",
+    "contentInset": "always"
+  }
+}
