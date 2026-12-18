@@ -85,6 +85,9 @@ jobs:
           sdkmanager --install "platforms;android-37.0" > /dev/null 2>&1 \
             || sdkmanager --install "platforms;android-37" > /dev/null
 
+      - name: Gradle cache
+        uses: gradle/actions/setup-gradle@v6
+
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
@@ -99,11 +102,25 @@ jobs:
         env:
           KEYSTORE_FILE: ${{ runner.temp }}/wird-sideload.jks
         run: |
-          ./gradlew --no-daemon assembleRelease bundleRelease \
-            -Pandroid.injected.signing.store.file="$KEYSTORE_FILE" \
-            -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
-            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
-            -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+          # Maven Central rate-limits the shared runners, so a build can fail on a
+          # 429 that has nothing to do with this project. Gradle keeps whatever it
+          # already downloaded, so retrying a few times gets through.
+          for attempt in 1 2 3; do
+            echo "Gradle build attempt $attempt"
+            if ./gradlew --no-daemon assembleRelease bundleRelease \
+              -Dorg.gradle.internal.repository.max.retries=5 \
+              -Dorg.gradle.internal.repository.initial.backoff=2000 \
+              -Pandroid.injected.signing.store.file="$KEYSTORE_FILE" \
+              -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+              -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+              -Pandroid.injected.signing.key.password="$KEY_PASSWORD"; then
+              exit 0
+            fi
+            echo "attempt $attempt failed, waiting before the next one"
+            sleep 60
+          done
+          echo "Gradle build failed after 3 attempts"
+          exit 1
 
       - name: Collect the installable files
         run: |
