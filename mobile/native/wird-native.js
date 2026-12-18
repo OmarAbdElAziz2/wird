@@ -450,14 +450,24 @@
       );
     }
 
-    addRow(
+    var aboutRow = addRow(
       'عن التطبيق',
       'About',
-      'WIRD 1.0.0 \u00B7 ' + (Cap && Cap.getPlatform ? Cap.getPlatform() : 'android'),
+      'WIRD \u00B7 ' + (Cap && Cap.getPlatform ? Cap.getPlatform() : 'android'),
       function () {
         if (P.Haptics) P.Haptics.selection().catch(function () {});
       }
     );
+    // Real version from the installed package, not a number typed into this file.
+    if (P.App && P.App.getInfo) {
+      P.App.getInfo()
+        .then(function (info) {
+          if (!info || !info.version) return;
+          var sub = aboutRow.querySelector('div > div:last-child');
+          if (sub) sub.textContent = 'WIRD ' + info.version + (info.build ? ' (' + info.build + ')' : '') + ' \u00B7 ' + (Cap.getPlatform ? Cap.getPlatform() : 'android');
+        })
+        .catch(function () {});
+    }
 
     root.appendChild(backdrop);
     root.appendChild(panel);
@@ -550,9 +560,12 @@
 
   /* ------------------------------------------------------- native plumbing */
   function bindBrand() {
+    // The web app exposes a stable hook for this: data-app-panel-trigger="brand".
+    // .brand stays as the fallback for older builds.
+    var selector = '[data-app-panel-trigger="brand"], .brand';
     var tries = 0;
     var timer = setInterval(function () {
-      var brand = document.querySelector('.brand');
+      var brand = document.querySelector(selector);
       if (brand) {
         clearInterval(timer);
         brand.style.cursor = 'pointer';

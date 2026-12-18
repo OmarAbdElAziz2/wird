@@ -1,6 +1,6 @@
 // Copies the finished web app into the native project's web root and adds the
 // native layer on top of it. The web app at the repo root is never modified.
-import { cp, copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, copyFile, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 
@@ -27,6 +27,19 @@ if (existsSync(distIndex)) {
 } else {
   console.error('prepare-web: no web build found (expected index.html or dist/index.html at the repo root)')
   process.exit(1)
+}
+
+// The web app also ships static assets next to index.html (the brand mark and
+// favicons live in brand/). Copy every top-level file and folder except the
+// things that are not part of the site.
+const SKIP = new Set(['.git', '.github', 'mobile', 'node_modules', 'dist', 'index.html', '_config.yml'])
+for (const entry of await readdir(repoRoot, { withFileTypes: true })) {
+  if (SKIP.has(entry.name) || entry.name.startsWith('.')) continue
+  const from = path.join(repoRoot, entry.name)
+  const to = path.join(www, entry.name)
+  if (entry.isDirectory()) await cp(from, to, { recursive: true })
+  else await copyFile(from, to)
+  console.log(`prepare-web: copied ${entry.name}`)
 }
 
 // The native layer only exists in the app. It adds the branded loading screen,
