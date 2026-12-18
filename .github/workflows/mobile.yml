@@ -45,23 +45,45 @@ jobs:
         working-directory: mobile
     steps:
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Node 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: mobile/package-lock.json
 
       - name: Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
 
+      - name: Android command-line tools
+        env:
+          CMDLINE_TOOLS_URL: https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip
+        run: |
+          if command -v sdkmanager > /dev/null 2>&1; then
+            echo "sdkmanager already on PATH"
+            exit 0
+          fi
+          SDK="$RUNNER_TEMP/android-sdk"
+          mkdir -p "$SDK/cmdline-tools"
+          curl -sSL -o "$RUNNER_TEMP/cmdline-tools.zip" "$CMDLINE_TOOLS_URL"
+          unzip -q "$RUNNER_TEMP/cmdline-tools.zip" -d "$SDK/cmdline-tools"
+          mv "$SDK/cmdline-tools/cmdline-tools" "$SDK/cmdline-tools/latest"
+          echo "$SDK/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+
       - name: Android SDK packages
-        run: sdkmanager --install "platforms;android-37" "build-tools;37.0.0" > /dev/null
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager --install "platform-tools" "build-tools;37.0.0" > /dev/null
+          # Android 17 ships as a versioned platform (37.0); older tools only know android-37.
+          sdkmanager --install "platforms;android-37.0" > /dev/null 2>&1 \
+            || sdkmanager --install "platforms;android-37" > /dev/null
 
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
@@ -91,7 +113,7 @@ jobs:
           ls -lh out
 
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: wird-android
           path: mobile/out/*
@@ -118,10 +140,10 @@ jobs:
         working-directory: mobile
     steps:
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Node 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: '24'
           cache: npm
@@ -147,7 +169,7 @@ jobs:
           zip -qry "$GITHUB_WORKSPACE/wird-ios-unsigned.zip" App.app
 
       - name: Upload the unsigned app
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: wird-ios-unsigned
           path: wird-ios-unsigned.zip
