@@ -53,10 +53,11 @@
 
 ## Preview builds (decision of Dec 18)
 
-Preview APKs are signed with a disposable key that lives only in the build
-sandbox. It is deliberately not in the repository, not in the vault and not in
-any message. Preview installs are expected to be replaced several times as the
-web app's remaining modules land.
+Preview APKs share one disposable signing key. It is the actual signing identity
+of anything installed from a preview build: every preview updates in place
+because of it, and it is replaced once at store time. It is kept out of the
+repository, the vault and any message, and it is retired when the permanent
+upload key arrives.
 
 The permanent signing identity is a Play Store decision and comes later: when
 the app is finished, generate a fresh upload key under the Play account, put it
