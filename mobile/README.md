@@ -24,6 +24,35 @@ mobile/
 
 `www/` and `node_modules/` are generated and not committed.
 
+## The native layer
+
+`native/wird-native.js` is copied into the web root and injected into the app's
+`index.html` at build time by `scripts/prepare-web.mjs`. The web app at the repo
+root is never modified, and the file never ships on the website.
+
+What it adds, all of it feature-detected so a missing plugin leaves the app
+working:
+
+- a branded loading screen: the gold W on forest with a progress bar, shown
+  before the first paint and faded out once the app has mounted
+- reminders: a one-time invitation asks for notification permission, then the
+  app schedules a nudge for every task that has both a date and a time, and
+  re-syncs whenever the data changes or the app comes back to the foreground
+- an app panel, opened by tapping the WIRD logo at the top: reminders on or off,
+  export a full JSON copy of the data through the native share sheet, and the
+  version
+- haptics on taps, the Android back button (closes the panel, then walks the
+  app's own history, then leaves the app), a forest status bar with light icons,
+  and `adjustResize` so the keyboard pushes the layout instead of covering it
+
+Permissions declared: `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `VIBRATE`,
+and `SCHEDULE_EXACT_ALARM` (declared by the notifications plugin; reminders still
+fire without it, only a few minutes less exactly).
+
+Not wired yet, on purpose: the camera. It needs a web-side feature that attaches
+a photo to a note or a task first; a permission with nothing behind it is the
+thing to avoid.
+
 ## Build
 
 The GitHub Actions workflow `.github/workflows/mobile.yml` runs on every push that
