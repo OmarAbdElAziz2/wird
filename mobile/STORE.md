@@ -50,3 +50,15 @@
   analytics, the statement is short.
 - Fonts are loaded from Google Fonts over the network today. Bundling them would
   make the very first paint fully offline. Not required to ship.
+
+## Preview builds (decision of Dec 18)
+
+Preview APKs are signed with a disposable key that lives only in the build
+sandbox. It is deliberately not in the repository, not in the vault and not in
+any message. Preview installs are expected to be replaced several times as the
+web app's remaining modules land.
+
+The permanent signing identity is a Play Store decision and comes later: when
+the app is finished, generate a fresh upload key under the Play account, put it
+in the repository secrets, and sign CI builds with it. At that point the preview
+comes off the phone once, because a different key cannot update it in place.
