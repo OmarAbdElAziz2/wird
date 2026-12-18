@@ -3,3 +3,4 @@ www/
 out/
 .DS_Store
 *.log
+ios/App/CapApp-SPM/symlinks/
